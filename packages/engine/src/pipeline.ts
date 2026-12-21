@@ -224,8 +224,9 @@ export async function runPipeline(job: ExecutionJob, deps: PipelineDeps, signal:
       const msg = e instanceof Error ? e.message : String(e);
       // A usage/rate limit is not a defect in the work: hand it back for a retry once the limit resets.
       const limited = isUsageLimit(msg);
-      outcome.status = limited ? 'needs_attention' : 'failed';
-      outcome.error = limited ? `Claude usage limit reached; retry the task after it resets. (${msg})` : msg;
+      const account = providerAccountProblem(msg);
+      outcome.status = limited || account ? 'needs_attention' : 'failed';
+      outcome.error = limited ? `Claude usage limit reached; retry the task after it resets. (${msg})` : account ? `${account} (${msg})` : msg;
       emit('error', outcome.error);
     }
     return outcome;
@@ -241,6 +242,18 @@ export async function runPipeline(job: ExecutionJob, deps: PipelineDeps, signal:
       }
     }
   }
+}
+
+/**
+ * Provider problems the task cannot fix (credits, credentials, DevOS spending limits, network):
+ * the task waits for a person instead of failing, and is never retried automatically.
+ */
+export function providerAccountProblem(message: string): string | undefined {
+  if (/credit balance is too low/i.test(message)) return 'Anthropic API credit balance is too low; add credits, then retry the task.';
+  if (/spending limit reached/i.test(message)) return 'DevOS spending limit reached; raise the limit or wait for the next day, then retry.';
+  if (/authentication_error|invalid x-api-key|invalid api key|task token/i.test(message)) return 'Claude authentication failed; check the configured credential, then retry.';
+  if (/API unreachable|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed/i.test(message)) return 'Claude API unreachable (network); retry when the connection is back.';
+  return undefined;
 }
 
 /** Errors that mean Claude refused for quota reasons, not because the task is wrong. */

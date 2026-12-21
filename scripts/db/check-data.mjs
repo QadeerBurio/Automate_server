@@ -3,18 +3,18 @@
  * Data integrity check: counts per collection, and every stored project secret
  * decrypts with ENCRYPTION_KEY from backend/.env (AES-256-GCM, same format as
  * backend/src/utils). Prints counts only, never a value.
- *   node scripts/check-data.mjs              # database in backend/.env MONGODB_URI
- *   CHECK_URI=... node scripts/check-data.mjs
+ *   node scripts/db/check-data.mjs              # database in backend/.env MONGODB_URI
+ *   CHECK_URI=... node scripts/db/check-data.mjs
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensureDnsServers } from './lib/dns-fix.mjs';
+import { ensureDnsServers } from '../lib/dns-fix.mjs';
 ensureDnsServers(() => undefined);
 const { MongoClient } = await import('mongodb');
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const env = Object.fromEntries(fs.readFileSync(path.join(root, 'backend', '.env'), 'utf8').split(/\r?\n/)
   .map((l) => /^([A-Z0-9_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
 const uri = process.env.CHECK_URI || env.MONGODB_URI;

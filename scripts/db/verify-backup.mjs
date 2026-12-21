@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Verify a backup file without restoring it:
-//   node scripts/verify-backup.mjs backups/devos-<time>.ejson.gz
+//   node scripts/db/verify-backup.mjs backups/devos-<time>.ejson.gz
 // .ejson.gz: gzip integrity, header present, every line valid JSON, and the
 //            document count equals the count recorded in the end record.
 // .archive.gz: gzip integrity only (mongodump format).
@@ -10,7 +10,7 @@ import zlib from 'node:zlib';
 
 const file = process.argv[2];
 if (!file || !fs.existsSync(file)) {
-  console.error('usage: node scripts/verify-backup.mjs <backup file>');
+  console.error('usage: node scripts/db/verify-backup.mjs <backup file>');
   process.exit(2);
 }
 const stream = fs.createReadStream(file).pipe(zlib.createGunzip());

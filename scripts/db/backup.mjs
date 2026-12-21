@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 // MongoDB backup into backups/ (keeps the newest N, default 14).
 //
-//   node scripts/backup.mjs [--uri mongodb://127.0.0.1:27017/devos] [--out backups] [--keep 14] [--driver]
+//   node scripts/db/backup.mjs [--uri mongodb://127.0.0.1:27017/devos] [--out backups] [--keep 14] [--driver]
 //
 // Uses mongodump (MongoDB Database Tools) when it is on PATH, producing
 // devos-<time>.archive.gz. Without mongodump (or with --driver) it uses the
 // Node MongoDB driver and writes devos-<time>.ejson.gz: one JSON line per
 // document in canonical Extended JSON, so ObjectIds, dates and binary data
-// round-trip exactly. Restore either kind with scripts/restore.mjs.
+// round-trip exactly. Restore either kind with scripts/db/restore.mjs.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
-import { ensureDnsServers } from './lib/dns-fix.mjs';
+import { ensureDnsServers } from '../lib/dns-fix.mjs';
 ensureDnsServers((m) => console.log(m));
 
 const arg = (name, def) => {

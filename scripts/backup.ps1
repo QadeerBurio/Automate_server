@@ -3,9 +3,9 @@
 .EXAMPLE   powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
 .EXAMPLE   powershell -ExecutionPolicy Bypass -File scripts\backup.ps1 -Register    # schedule daily at 02:00
 What it does:
-  1. Database: node scripts\backup.mjs against MONGODB_URI from backend\.env
+  1. Database: node scripts\db\backup.mjs against MONGODB_URI from backend\.env
      (local or Atlas), into backups\devos-<time>.ejson.gz; keeps the newest 14.
-  2. Verifies that file (scripts\verify-backup.mjs): complete, readable, counts match.
+  2. Verifies that file (scripts\db\verify-backup.mjs): complete, readable, counts match.
   3. Configuration: backend\.env, local-agent\.env and deploy\.env.prod (if present)
      encrypted with Windows DPAPI for the current Windows user into
      backups\config-<time>.dpapi; keeps the newest 14. The DPAPI key lives in your
@@ -54,7 +54,7 @@ try {
   $env:MONGODB_URI = $uri
   Push-Location $Root
   try {
-    $out = & node scripts/backup.mjs --out $backupDir --keep $Keep --driver 2>&1
+    $out = & node scripts/db/backup.mjs --out $backupDir --keep $Keep --driver 2>&1
     $code = $LASTEXITCODE
   } finally { Pop-Location; Remove-Item Env:MONGODB_URI -ErrorAction SilentlyContinue }
   $out | ForEach-Object { Add-Content -Path $log -Value "    $_" }
@@ -64,7 +64,7 @@ try {
 
   # 2. Verify what was just written.
   Push-Location $Root
-  try { $v = & node scripts/verify-backup.mjs $file.FullName 2>&1; $vcode = $LASTEXITCODE } finally { Pop-Location }
+  try { $v = & node scripts/db/verify-backup.mjs $file.FullName 2>&1; $vcode = $LASTEXITCODE } finally { Pop-Location }
   $v | ForEach-Object { Add-Content -Path $log -Value "    $_" }
   if ($vcode -ne 0) { throw "backup verification FAILED: $($v -join ' ')" }
   Log "verified: $($v[0])" 'OK'

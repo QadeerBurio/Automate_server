@@ -10,7 +10,9 @@
 # Networks:
 #   internal  backend <-> redis only; no route to the internet, nothing published
 #   egress    backend -> Atlas, GitHub, Anthropic; proxy -> allowlisted domains
-#   sandbox   per-task runner containers <-> egress-proxy; internal, no direct route out
+#   sandbox   per-task runner containers <-> egress-proxy and llm-broker; internal, no direct route out
+# Anthropic API key mode: only llm-broker holds ANTHROPIC_API_KEY. The backend (blanked below) and the
+# task containers never see it; each task gets a task-scoped broker token, revoked when the task ends.
 # Only the API (4000) and dashboard (3000) are published, and only on 127.0.0.1.
 name: devos
 
@@ -53,6 +55,9 @@ services:
       DOCKER_NETWORK: devos-sandbox
       SANDBOX_PROXY: http://egress-proxy:8888
       CLOUD_WORKSPACE_ROOT: /data/workspaces
+      # The reusable API key stays in llm-broker; tasks reach Claude through it with a per-task token.
+      ANTHROPIC_API_KEY: ''
+      LLM_BROKER_URL: http://llm-broker:8080
     # The Docker socket lets the backend (the trusted orchestrator) start task
     # containers. It is root-equivalent on the host; task containers never get it.
     group_add: ['${DOCKER_GID:-0}']
@@ -71,6 +76,30 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
     deploy: { resources: { limits: { cpus: '1.5', memory: 1g } } }
+    logging: *logging
+
+  llm-broker:
+    image: devos-backend:latest
+    command: ['node', 'dist/broker/main.js']
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      REDIS_URL: redis://redis:6379
+      LLM_DAILY_BUDGET_USD: ${LLM_DAILY_BUDGET_USD:-20}
+      LLM_ALLOWED_MODELS: ${LLM_ALLOWED_MODELS:-}
+    networks: [sandbox, internal, egress]
+    depends_on:
+      redis: { condition: service_healthy }
+      backend: { condition: service_started }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+    deploy: { resources: { limits: { cpus: '0.5', memory: 192m } } }
     logging: *logging
 
   frontend:

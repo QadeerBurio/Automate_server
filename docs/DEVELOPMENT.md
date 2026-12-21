@@ -47,7 +47,7 @@ tests             End-to-end test across backend + local agent + engine + git
 | 5 Quality control | Done | Checks, auto-debug loop, independent review, merge eligibility, approvals |
 | 6 Reports & monitoring | Done | Live logs, reports, cost, notifications, audit log, Prometheus `/metrics`, `/ready`, optional OpenTelemetry (OTLP) and Sentry |
 | 7 Cloud execution | Done; Docker driver **not run here** | `CLOUD_SANDBOX`: `process` (separate runner process, default) or `docker` (container per task: memory/CPU/PID limits, all capabilities dropped, no-new-privileges, chosen network). Process driver tested; no Docker on this PC |
-| 8 Production readiness | Done; images **not built here** | `deploy/` Dockerfiles (backend, frontend, runner), `deploy/docker-compose.prod.yml`, `scripts/backup.mjs` (mongodump with rotation), agent version check and opt-in self-update |
+| 8 Production readiness | Done; images **not built here** | `deploy/` Dockerfiles (backend, frontend, runner), `deploy/docker-compose.prod.yml`, `scripts/db/backup.mjs` (mongodump with rotation), agent version check and opt-in self-update |
 
 ## Verification (actually executed, 2026-12-20)
 
@@ -82,7 +82,7 @@ The AI provider is scripted in the automated tests.
 See [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md) (updated 2026-12-22) for the full verification record. Still open:
 
 1. **GitHub**: never run against GitHub; no credentials configured. A full cloud task in a container therefore has not run (the sandbox itself is verified live).
-2. **Atlas**: migration script ready (`scripts\migrate-atlas.ps1`), not run: Atlas refuses this PC's IP.
+2. **Atlas**: migration script ready (`scripts\db\migrate-atlas.ps1`), not run: Atlas refuses this PC's IP.
 3. Destructive-command approval: covered by automated tests only, not yet seen in a live session.
 4. Cloud worker is single-process: the in-flight guard and cloud cancel work within one backend process.
 5. Frontend keeps the JWT in sessionStorage.

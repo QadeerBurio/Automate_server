@@ -3,7 +3,7 @@
   Store one secret in a .env file without it appearing on screen, in history or in logs.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\set-secret.ps1 -Key MONGODB_URI_ATLAS
+  powershell -ExecutionPolicy Bypass -File scripts\config\set-secret.ps1 -Key MONGODB_URI_ATLAS
 
   The value is typed or pasted at a masked prompt (Read-Host -AsSecureString),
   written to backend\.env (git-ignored), and never echoed. An existing line for
@@ -11,7 +11,7 @@
 #>
 param(
   [Parameter(Mandatory = $true)][ValidatePattern('^[A-Z][A-Z0-9_]*$')][string]$Key,
-  [string]$File = (Join-Path $PSScriptRoot '..\backend\.env')
+  [string]$File = (Join-Path $PSScriptRoot '..\..\backend\.env')
 )
 $ErrorActionPreference = 'Stop'
 

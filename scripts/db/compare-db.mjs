@@ -4,7 +4,7 @@
  * URIs come from the environment (SRC_URI, DST_URI) so credentials never appear
  * on a command line or in output. Exit 0 only if every collection matches.
  */
-import { ensureDnsServers } from './lib/dns-fix.mjs';
+import { ensureDnsServers } from '../lib/dns-fix.mjs';
 ensureDnsServers(() => undefined);
 const { MongoClient } = await import('mongodb');
 

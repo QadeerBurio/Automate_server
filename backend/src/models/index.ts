@@ -91,6 +91,8 @@ const taskSchema = new Schema(
     executor: String,
     statusMessage: String,
     result: mixed,
+    /** Anthropic API usage measured by the llm-broker (cloud tasks only). */
+    llmUsage: mixed,
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
     startedAt: Date,
     completedAt: Date,
