@@ -286,3 +286,33 @@ Installing them would force an unsupported peer and may break silently. Not done
 
 **Images**: no API key in the layer history or the image environment of backend, runner, frontend or egress-proxy.
 **Secret scan**: 108 source files clean.
+
+## 14. Layout, repositories, storage (2026-12-22, 04:15)
+
+**Layout** (map: `docs/STRUCTURE.md`):
+- The daily commands stay in `scripts/` (start, stop, status, verify, setup, backup), so the scheduled tasks are unchanged.
+- Everything else is grouped by purpose: `scripts/db`, `scripts/tests`, `scripts/github`, `scripts/config`.
+- `DEVELOPMENT.md` is now `docs/DEVELOPMENT.md`.
+- Scratch files from earlier sessions moved to `.devos-data/archive/`. Nothing was deleted.
+- After the move: every script passes a syntax check, a real backup ran (466 documents, verified; configuration encrypted and test-decrypted), and `verify.ps1 -Docker` passed.
+- Defect found and fixed: the server repository's `backup.ps1` needs `devos-common.ps1`, which was never exported.
+
+**Repositories**: changes are on branch `feature/llm-broker-github-app`, with pull requests opened through the GitHub App. **None are merged; main is unchanged.**
+
+| Repository | main | Feature branch | Pull request | Clean `npm ci` tests |
+|---|---|---|---|---|
+| Automate_server | 689d6e8 | 857f3c0 | https://github.com/QadeerBurio/Automate_server/pull/1 | 102/102 |
+| DevOS-Agent | d7320b6 | 881140f | https://github.com/QadeerBurio/DevOS-Agent/pull/1 | 64/64 |
+| Automate_Website- | 775bfb2 | d636893 | https://github.com/QadeerBurio/Automate_Website-/pull/1 | 39/39 |
+| devos-integration-test | 9fc0e95 | none | none (the AI task PR is blocked by API credit) | none |
+
+The secret scan of all three exports covered 200 files and found nothing. Lockfiles are identical to main after pruning.
+
+**C: drive**: approved Gradle cleanup only. Removed the daemon logs, the build cache, and 7 Gradle versions with empty caches (4.10.1, 7.5.1, 8.0.2, 8.5, 8.8, 8.11.1, 8.13). Kept 8.14.3, 9.3.1, 9.8.1 and the dependency cache. No Gradle process was running. Free space went from 7.92 to **9.82 GB**. Moving `GRADLE_USER_HOME` to E: is possible (set the user variable, then move the folder), but you chose not to.
+
+**Still open:**
+1. Anthropic credit, for the real AI pull request.
+2. The Atlas IP access list: still refused from this PC's current IP.
+3. The subscription limit resets at about 06:10, then "Add absolute value function" (pause/resume) and the two-task concurrency test run.
+4. ESLint, blocked upstream.
+5. Codex, not implemented.
