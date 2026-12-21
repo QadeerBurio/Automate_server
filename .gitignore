@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+.env
+.env.*
+!.env.example
+.devos-workspaces/
+*.log
+.DS_Store
+backups/
+.devos-data/
+.devos-agent-state/
+!.env.prod.example

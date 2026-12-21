@@ -1,0 +1,3 @@
+# Keep LF everywhere: Dockerfiles, shell scripts and the proxy config run in Linux containers.
+* text=auto eol=lf
+*.ps1 text eol=crlf

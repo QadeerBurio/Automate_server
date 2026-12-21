@@ -1,0 +1,24 @@
+{
+  "name": "automate-server",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/shared",
+    "packages/engine",
+    "backend"
+  ],
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
+  },
+  "scripts": {
+    "build:packages": "npm run build -w @devos/shared -w @devos/engine",
+    "build": "npm run build:packages && npm run build -w @devos/backend",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:packages && vitest run",
+    "dev": "npm run build:packages && npm run dev -w @devos/backend",
+    "backup": "node scripts/backup.mjs"
+  }
+}

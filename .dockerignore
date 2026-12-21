@@ -1,0 +1,16 @@
+# Never send secrets, local data or build output into an image build.
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.prod.example
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+.git
+.devos-data
+.devos-workspaces
+.devos-agent-state
+backups
+coverage
+*.log

@@ -1,0 +1,101 @@
+# DevOS containerized deployment.
+#
+#   copy deploy\.env.prod.example deploy\.env.prod      (fill in; never commit it)
+#   docker build -f deploy/Dockerfile.runner -t devos-runner:latest .
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+#
+# Or use scripts\start.ps1 -Mode docker (checks prerequisites and port conflicts first).
+#
+# Database: MongoDB Atlas (MONGODB_URI in .env.prod); there is no database container.
+# Networks:
+#   internal  backend <-> redis only; no route to the internet, nothing published
+#   egress    backend -> Atlas, GitHub, Anthropic; proxy -> allowlisted domains
+#   sandbox   per-task runner containers <-> egress-proxy; internal, no direct route out
+# Only the API (4000) and dashboard (3000) are published, and only on 127.0.0.1.
+name: devos
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: '10m', max-file: '3' }
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory', '200mb', '--maxmemory-policy', 'noeviction']
+    volumes: ['redis-data:/data']
+    networks: [internal]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    deploy: { resources: { limits: { cpus: '0.5', memory: 256m } } }
+    logging: *logging
+
+  egress-proxy:
+    build: { context: egress-proxy }
+    image: devos-egress-proxy:latest
+    networks: [sandbox, egress]
+    restart: unless-stopped
+    deploy: { resources: { limits: { cpus: '0.5', memory: 64m } } }
+    logging: *logging
+
+  backend:
+    build: { context: .., dockerfile: deploy/Dockerfile.backend }
+    image: devos-backend:latest
+    env_file: .env.prod
+    environment:
+      NODE_ENV: production
+      PORT: '4000'
+      REDIS_URL: redis://redis:6379
+      CLOUD_SANDBOX: docker
+      DOCKER_NETWORK: devos-sandbox
+      SANDBOX_PROXY: http://egress-proxy:8888
+      CLOUD_WORKSPACE_ROOT: /data/workspaces
+    # The Docker socket lets the backend (the trusted orchestrator) start task
+    # containers. It is root-equivalent on the host; task containers never get it.
+    group_add: ['${DOCKER_GID:-0}']
+    volumes:
+      - workspaces:/data/workspaces
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Secret files (the GitHub App key) for the backend only, read-only; never in an image or a task container.
+      # Set GITHUB_APP_PRIVATE_KEY_PATH=/run/devos-secrets/<file>.pem in .env.prod.
+      - ${DEVOS_SECRETS_DIR:-../.devos-data/secrets}:/run/devos-secrets:ro
+    ports: ['127.0.0.1:4000:4000']
+    networks: [internal, egress]
+    depends_on:
+      redis: { condition: service_healthy }
+      egress-proxy: { condition: service_started }
+    # No `init: true`: the image's entrypoint is already tini (PID 1 reaps the git/node children).
+    stop_grace_period: 30s
+    restart: unless-stopped
+    deploy: { resources: { limits: { cpus: '1.5', memory: 1g } } }
+    logging: *logging
+
+  frontend:
+    build:
+      context: ${FRONTEND_REPO:-../../Automate_Website-}
+      dockerfile: deploy/Dockerfile.frontend
+      args: { NEXT_PUBLIC_API_URL: '${PUBLIC_API_URL:-http://localhost:4000}' }
+    image: devos-frontend:latest
+    ports: ['127.0.0.1:3000:3000']
+    networks: [web]
+    depends_on:
+      backend: { condition: service_healthy }
+    init: true
+    restart: unless-stopped
+    deploy: { resources: { limits: { cpus: '0.5', memory: 384m } } }
+    logging: *logging
+
+networks:
+  internal: { internal: true }
+  egress: {}
+  web: {}
+  sandbox:
+    name: devos-sandbox
+    internal: true
+
+volumes:
+  redis-data:
+  workspaces:
