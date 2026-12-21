@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * GitHub App check. Never prints the key, a JWT or a token.
- *   node scripts/github-app-check.mjs --key <pem file> [--app-id 6334106] [--fingerprint SHA256:...] [--repo owner/name]
+ *   node scripts/github/github-app-check.mjs --key <pem file> [--app-id 6334106] [--fingerprint SHA256:...] [--repo owner/name]
  * Without --key it uses GITHUB_APP_PRIVATE_KEY_PATH from backend/.env.
  *
  * 1. Key fingerprint, computed as GitHub does: base64(sha256(public key as DER SubjectPublicKeyInfo)).
@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const env = Object.fromEntries(fs.readFileSync(path.join(root, 'backend', '.env'), 'utf8').split(/\r?\n/)
   .map((l) => /^([A-Z0-9_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -73,8 +73,12 @@ const repos = await gh('GET', '/installation/repositories', tok.json.token, 'tok
 row(repos.status === 200 && repos.json.repositories.length === 1 && repos.json.repositories[0].full_name === repo, 'token reaches exactly this one repository', (repos.json?.repositories ?? []).map((r) => r.full_name).join(', '));
 const br = await gh('GET', `/repos/${owner}/${name}/branches`, tok.json.token, 'token');
 row(br.status === 200, 'branch discovery with the scoped token', (br.json ?? []).map((b) => b.name).join(', '));
-const prs = await gh('GET', `/repos/${owner}/${name}/pulls`, tok.json.token, 'token');
-row(prs.status === 403, 'the scoped token cannot use pull requests (sandbox token stays narrow)', String(prs.status));
+// Reading pull requests is public on a public repository, so a GET proves nothing. Try to OPEN one from a
+// branch that cannot exist: a token with pull_requests:write gets 422 (validation), one without it gets 403.
+// Either way no pull request is created.
+const prs = await gh('POST', `/repos/${owner}/${name}/pulls`, tok.json.token, 'token',
+  { title: 'devos scope probe', head: `devos-no-such-branch-${Date.now()}`, base: 'main' });
+row(prs.status === 403, 'the scoped token cannot open pull requests (sandbox token stays narrow)', String(prs.status));
 await gh('DELETE', '/installation/token', tok.json.token, 'token'); // revoke right away
 console.log(`INFO  rate limit remaining: ${br.remaining}`);
 console.log(failures ? `${failures} check(s) FAILED` : 'GitHub App checks passed');

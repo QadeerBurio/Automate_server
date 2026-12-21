@@ -34,6 +34,13 @@ const schema = z.object({
   CLOUD_WORKSPACE_ROOT: z.string().default(path.resolve('.devos-workspaces')),
   GLOBAL_CONCURRENCY: z.coerce.number().int().min(1).default(2),
   CLAUDE_MODEL: z.string().optional(),
+  /**
+   * docker sandbox + Anthropic API key: URL of the llm-broker service (e.g. http://llm-broker:8080).
+   * When set, task containers get a task-scoped token for the broker instead of any reusable credential.
+   */
+  LLM_BROKER_URL: z.string().optional(),
+  /** Default spending limit per cloud task through the broker, USD (a project's maxBudgetUsd overrides it). */
+  LLM_TASK_BUDGET_USD: z.coerce.number().min(0).default(5),
   /** How long a risky command waits for a human decision before it is refused. */
   COMMAND_APPROVAL_TIMEOUT_MS: z.coerce.number().default(15 * 60_000),
   // Notifications

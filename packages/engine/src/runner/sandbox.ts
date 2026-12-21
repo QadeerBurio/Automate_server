@@ -33,6 +33,15 @@ export interface SandboxOptions {
    * direct route out, so the proxy's domain allowlist is the only exit.
    */
   proxy?: string;
+  /**
+   * Values for the runner's environment that must not appear on a command line
+   * (docker: passed as `-e NAME` with the value in the docker CLI's own env).
+   * When it sets ANTHROPIC_API_KEY or ANTHROPIC_BASE_URL (the LLM broker's task
+   * token), the host's own Anthropic/Claude credentials are never forwarded.
+   */
+  secretEnv?: Record<string, string>;
+  /** docker: extra hosts reached directly, not through the proxy (e.g. "llm-broker"). */
+  noProxyHosts?: string[];
 }
 
 export interface SandboxHandlers {
@@ -41,7 +50,14 @@ export interface SandboxHandlers {
   log?: (line: string) => void;
 }
 
-const DEFAULT_PASS_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_MODEL', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY'];
+const PROVIDER_CREDENTIALS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN'];
+const DEFAULT_PASS_ENV = [...PROVIDER_CREDENTIALS, 'CLAUDE_MODEL', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY'];
+const brokered = (o: SandboxOptions) => Boolean(o.secretEnv && ('ANTHROPIC_API_KEY' in o.secretEnv || 'ANTHROPIC_BASE_URL' in o.secretEnv));
+/** Env names forwarded from this process: never the host's provider credentials when a broker token is used. */
+function passNames(o: SandboxOptions): string[] {
+  const names = [...DEFAULT_PASS_ENV, ...(o.passEnv ?? [])];
+  return brokered(o) ? names.filter((n) => !PROVIDER_CREDENTIALS.includes(n)) : names;
+}
 
 /**
  * Build the `docker run` argument list (exported for tests).
@@ -75,13 +91,16 @@ export function dockerArgs(job: ExecutionJob, o: SandboxOptions): string[] {
   if (o.proxy) {
     // Not secret: only the proxy address. Lower-case variants for git/curl, upper-case for Node/npm.
     for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']) args.push('-e', `${k}=${o.proxy}`);
-    args.push('-e', 'NO_PROXY=localhost,127.0.0.1', '-e', 'no_proxy=localhost,127.0.0.1');
+    const noProxy = ['localhost', '127.0.0.1', ...(o.noProxyHosts ?? [])].join(',');
+    args.push('-e', `NO_PROXY=${noProxy}`, '-e', `no_proxy=${noProxy}`);
   }
   const passProxyEnv = !o.proxy; // with an explicit proxy, never forward the host's own proxy settings
-  for (const name of [...DEFAULT_PASS_ENV, ...(o.passEnv ?? [])]) {
+  for (const name of passNames(o)) {
     if (!passProxyEnv && /^(HTTPS?|NO)_PROXY$/i.test(name)) continue;
+    if (o.secretEnv && name in o.secretEnv) continue;
     if (process.env[name]) args.push('-e', name);
   }
+  for (const name of Object.keys(o.secretEnv ?? {})) args.push('-e', name); // value comes from the docker CLI's env
   args.push(o.image ?? 'devos-runner:latest');
   return args;
 }
@@ -95,12 +114,13 @@ export function runInSandbox(job: ExecutionJob, o: SandboxOptions, h: SandboxHan
   const cli = runnerCliPath();
   const child =
     o.driver === 'docker'
-      ? spawn('docker', dockerArgs(job, o), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+      ? spawn('docker', dockerArgs(job, o), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, ...(o.secretEnv ?? {}) } })
       : spawn(process.execPath, [cli], {
           stdio: ['pipe', 'pipe', 'pipe'],
           windowsHide: true,
           env: {
-            ...pick(process.env, [...DEFAULT_PASS_ENV, 'PATH', 'Path', 'PATHEXT', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'ComSpec', ...(o.passEnv ?? [])]),
+            ...pick(process.env, [...passNames(o), 'PATH', 'Path', 'PATHEXT', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'ComSpec']),
+            ...(o.secretEnv ?? {}),
             ...(o.workspaceRoot ? { DEVOS_WORKSPACE_ROOT: o.workspaceRoot } : {}),
             ...(o.providerModule ? { DEVOS_RUNNER_PROVIDER_MODULE: o.providerModule, DEVOS_RUNNER_ALLOW_FILE_REMOTES: '1' } : {}),
           },

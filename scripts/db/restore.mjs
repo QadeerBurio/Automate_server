@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Restore a backup made by scripts/backup.mjs.
+// Restore a backup made by scripts/db/backup.mjs.
 //
-//   node scripts/restore.mjs <backup file> --uri mongodb://127.0.0.1:27017/devos_restore [--drop]
+//   node scripts/db/restore.mjs <backup file> --uri mongodb://127.0.0.1:27017/devos_restore [--drop]
 //
 // Safety: --uri is required (no default, so the live database is never the
 // target by accident), and a target database that already has data is
@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
-import { ensureDnsServers } from './lib/dns-fix.mjs';
+import { ensureDnsServers } from '../lib/dns-fix.mjs';
 ensureDnsServers((m) => console.log(m));
 
 const file = process.argv[2];
@@ -21,7 +21,7 @@ const i = process.argv.indexOf('--uri');
 const uri = i > 0 ? process.argv[i + 1] : process.env.RESTORE_URI;
 const drop = process.argv.includes('--drop');
 if (!file || !uri || !fs.existsSync(file)) {
-  console.error('usage: node scripts/restore.mjs <backup file> --uri <target mongodb uri> [--drop]');
+  console.error('usage: node scripts/db/restore.mjs <backup file> --uri <target mongodb uri> [--drop]');
   process.exit(2);
 }
 

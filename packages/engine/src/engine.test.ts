@@ -7,7 +7,7 @@ import { decideToolUse, sanitizedEnv } from './providers/toolGuard.js';
 import { parsePlan, parseReview, planJsonSchema, reviewJsonSchema } from './agents/schemas.js';
 import { git } from './workspace/git.js';
 import { WorkspaceManager } from './workspace/workspaceManager.js';
-import { isUsageLimit, runPipeline } from './pipeline.js';
+import { isUsageLimit, providerAccountProblem, runPipeline } from './pipeline.js';
 import { detectChecks } from './checks/detect.js';
 import type { AgentProvider, AgentSessionRequest } from './providers/provider.js';
 import { redact } from './workspace/git.js';
@@ -73,6 +73,13 @@ describe('usage limits', () => {
     expect(isUsageLimit("Claude Code returned an error result: You've hit your 5-hour limit · resets 5am")).toBe(true);
     expect(isUsageLimit('assistant error: rate_limit')).toBe(true);
     expect(isUsageLimit('Tests failed: expected 5, got 6')).toBe(false);
+  });
+  it('recognises credit, credential, spending-limit and network problems', () => {
+    expect(providerAccountProblem('invalid_request_error: Your credit balance is too low to access the Anthropic API.')).toMatch(/credit/);
+    expect(providerAccountProblem('authentication_error: invalid x-api-key')).toMatch(/authentication/);
+    expect(providerAccountProblem('permission_error: DevOS task spending limit reached ($5.00 of $5.00)')).toMatch(/spending limit/);
+    expect(providerAccountProblem('Anthropic API unreachable from the broker: timed out')).toMatch(/network/);
+    expect(providerAccountProblem('Tests failed: expected 5, got 6')).toBeUndefined();
   });
 });
 

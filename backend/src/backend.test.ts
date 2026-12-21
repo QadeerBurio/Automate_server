@@ -118,6 +118,14 @@ describe('auth & RBAC', () => {
     expect((await m.request(m.app).post('/api/projects').set(auth(v.body.token)).send({ name: 'x' })).status).toBe(403);
     expect((await m.request(m.app).post('/api/approvals/000000000000000000000000/approve').set(auth(v.body.token)).send({})).status).toBe(403);
   });
+  it('accepts a partial agentPermissions object and rejects unknown operations', async () => {
+    const { token } = await bootstrap();
+    const ok = await m.request(m.app).post('/api/projects').set(auth(token)).send({ name: 'p', agentPermissions: { merge_default_branch: 'forbidden' } });
+    expect(ok.status).toBe(201);
+    expect(ok.body.agentPermissions.merge_default_branch).toBe('forbidden');
+    const bad = await m.request(m.app).post('/api/projects').set(auth(token)).send({ name: 'q', agentPermissions: { launch_rockets: 'automatic' } });
+    expect(bad.status).toBe(400);
+  });
   it('never returns password hashes', async () => {
     const { token } = await bootstrap();
     const res = await m.request(m.app).get('/api/users').set(auth(token));

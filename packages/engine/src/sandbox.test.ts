@@ -147,6 +147,25 @@ describe('sandboxed runner (process driver)', () => {
     delete process.env.HTTPS_PROXY;
   });
 
+  it('with a broker token, never forwards the host provider credentials or puts the token on the command line', () => {
+    process.env.ANTHROPIC_API_KEY = 'host-reusable-test-key';
+    process.env.CLAUDE_CODE_OAUTH_TOKEN = 'host-oauth-token';
+    const token = 'dvt_task_scoped_token_value';
+    const args = dockerArgs(job('d3'), {
+      driver: 'docker', timeoutMs: 1, network: 'devos-sandbox', proxy: 'http://egress-proxy:8888', noProxyHosts: ['llm-broker'],
+      secretEnv: { ANTHROPIC_API_KEY: token, ANTHROPIC_BASE_URL: 'http://llm-broker:8080' },
+    });
+    const joined = args.join(' ');
+    expect(joined).not.toContain(token);
+    expect(joined).not.toContain('host-reusable-test-key');
+    expect(args.filter((a) => a === 'ANTHROPIC_API_KEY')).toHaveLength(1); // the name once, the value comes from the docker CLI env
+    expect(args).toContain('ANTHROPIC_BASE_URL');
+    expect(args).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
+    expect(joined).toContain('NO_PROXY=localhost,127.0.0.1,llm-broker');
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+  });
+
   it('marks risky commands as approvable and blocked ones as not', () => {
     const cwd = path.resolve('/ws');
     const risky = decideToolUse('Bash', { command: 'rm -rf dist' }, { cwd, writable: true });

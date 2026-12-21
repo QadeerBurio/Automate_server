@@ -54,7 +54,7 @@ const projectSchema = z
     machineId: z.string().refine(mongoose.isValidObjectId).optional().nullable(),
     technologyStack: z.array(z.string().max(50)).max(30).optional(),
     configuration: projectConfigSchema.optional(),
-    agentPermissions: z.record(z.enum(AGENT_OPERATIONS), z.enum(['automatic', 'approval_required', 'forbidden'])).optional(),
+    agentPermissions: z.partialRecord(z.enum(AGENT_OPERATIONS), z.enum(['automatic', 'approval_required', 'forbidden'])).optional(),
   })
   .strict();
 

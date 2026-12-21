@@ -19,6 +19,6 @@
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
     "test": "npm run build:packages && vitest run",
     "dev": "npm run build:packages && npm run dev -w @devos/backend",
-    "backup": "node scripts/backup.mjs"
+    "backup": "node scripts/db/backup.mjs"
   }
 }

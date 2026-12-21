@@ -3,13 +3,13 @@
  * Scan folders for secrets before they are committed or published.
  * Checks every file for (1) the real values in this machine's .env files and
  * (2) common credential formats. Prints file names and counts only, never a value.
- *   node scripts/secret-scan.mjs <dir> [<dir> ...]     exit 1 if anything is found
+ *   node scripts/tests/secret-scan.mjs <dir> [<dir> ...]     exit 1 if anything is found
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const envFiles = ['backend/.env', 'local-agent/.env', 'deploy/.env.prod'].map((f) => path.join(root, f)).filter((f) => fs.existsSync(f));
 const known = [];
 for (const f of envFiles) {
@@ -18,7 +18,7 @@ for (const f of envFiles) {
     if (!m) continue;
     const v = m[2].trim();
     // Skip non-secret settings (URLs to localhost, numbers, booleans, model names, short values).
-    if (v.length < 12 || /^(https?:\/\/(localhost|127\.0\.0\.1)|true|false|\d+$)/i.test(v) || /^(NODE_ENV|PORT|CORS_ORIGIN|PUBLIC_URL|PUBLIC_API_URL|CLAUDE_MODEL|DOCKER_\w+|CLOUD_\w+|DEVOS_(SERVER_URL|ALLOWED_ROOTS|WORKSPACE_ROOT|STATE_DIR)|MONGODB_URI_LOCAL|SANDBOX_\w+|GLOBAL_CONCURRENCY|LATEST_AGENT_VERSION|JWT_EXPIRES_IN|COMMAND_APPROVAL_TIMEOUT_MS)$/.test(m[1])) continue;
+    if (v.length < 12 || /^(https?:\/\/(localhost|127\.0\.0\.1)|true|false|\d+$)/i.test(v) || /^(NODE_ENV|PORT|CORS_ORIGIN|PUBLIC_URL|PUBLIC_API_URL|CLAUDE_MODEL|DOCKER_\w+|CLOUD_\w+|DEVOS_(SERVER_URL|ALLOWED_ROOTS|WORKSPACE_ROOT|STATE_DIR)|MONGODB_URI_LOCAL|SANDBOX_\w+|GLOBAL_CONCURRENCY|LATEST_AGENT_VERSION|JWT_EXPIRES_IN|COMMAND_APPROVAL_TIMEOUT_MS|LLM_\w+|\w+_PATH)$/.test(m[1])) continue;
     if (/^(mongodb|redis):\/\/(127\.0\.0\.1|localhost|host\.docker\.internal|redis)[:/]/.test(v)) continue;
     known.push({ name: m[1], value: v });
   }
@@ -50,7 +50,7 @@ function walk(dir) {
   }
 }
 const dirs = process.argv.slice(2);
-if (!dirs.length) { console.error('usage: node scripts/secret-scan.mjs <dir> ...'); process.exit(2); }
+if (!dirs.length) { console.error('usage: node scripts/tests/secret-scan.mjs <dir> ...'); process.exit(2); }
 for (const d of dirs) walk(path.resolve(d));
 console.log(`${scanned} text files scanned against ${known.length} real secret values and ${patterns.length} credential patterns: ${hits ? `${hits} finding(s)` : 'nothing found'}`);
 process.exit(hits ? 1 : 0);

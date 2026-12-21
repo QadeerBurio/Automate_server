@@ -5,6 +5,7 @@ import { ClaudeCodeProvider, runInSandbox, runPipeline, WorkspaceManager, type A
 import { env } from '../config/env.js';
 import { Project, Task, type ProjectDoc, type TaskDoc } from '../models/index.js';
 import { buildJob, handleExecutionEvent, handleOutcome, pollWaitingTasks, requestCommandApproval } from '../orchestrator/coordinator.js';
+import { issueTaskToken, readTaskUsage, revokeTaskToken } from '../broker/llmBroker.js';
 import { logger } from '../utils/index.js';
 
 /**
@@ -117,6 +118,12 @@ export function createQueues(overrides: QueueOverrides = {}) {
       if (!task.branchName) await Task.updateOne({ _id: task._id }, { $set: { branchName: execJob.branchName } });
       const ctrl = new AbortController();
       running.set(execJob.taskId, ctrl);
+      // API-key mode: the container gets a task-scoped broker token, never the reusable key.
+      const brokerToken =
+        sandbox === 'docker' && env.LLM_BROKER_URL
+          ? await issueTaskToken(connection, { taskId: execJob.taskId, maxUsd: project.configuration?.maxBudgetUsd ?? env.LLM_TASK_BUDGET_USD }, env.SANDBOX_TIMEOUT_MS / 1000 + 600)
+          : undefined;
+      const brokerHost = env.LLM_BROKER_URL ? new URL(env.LLM_BROKER_URL).hostname : undefined;
       // Events are applied in order through a promise chain so status transitions never race.
       let chain = Promise.resolve();
       try {
@@ -138,6 +145,9 @@ export function createQueues(overrides: QueueOverrides = {}) {
                   proxy: env.SANDBOX_PROXY || undefined,
                   timeoutMs: env.SANDBOX_TIMEOUT_MS,
                   workspaceRoot: path.resolve(env.CLOUD_WORKSPACE_ROOT),
+                  ...(brokerToken
+                    ? { secretEnv: { ANTHROPIC_API_KEY: brokerToken, ANTHROPIC_BASE_URL: env.LLM_BROKER_URL! }, noProxyHosts: [brokerHost!] }
+                    : {}),
                 },
                 { emit, requestApproval, log: (line) => logger.info({ taskId: execJob.taskId }, line) },
                 ctrl.signal,
@@ -146,6 +156,11 @@ export function createQueues(overrides: QueueOverrides = {}) {
         await handleOutcome(outcome, 'cloud');
       } finally {
         running.delete(execJob.taskId);
+        if (brokerToken) {
+          await revokeTaskToken(connection, brokerToken).catch((err) => logger.error({ taskId, err: (err as Error).message }, 'could not revoke broker token'));
+          const usage = await readTaskUsage(connection, execJob.taskId).catch(() => undefined);
+          if (usage) await Task.updateOne({ _id: execJob.taskId }, { $set: { llmUsage: usage } }).catch(() => undefined);
+        }
       }
     }
   }

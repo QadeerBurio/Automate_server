@@ -2,7 +2,7 @@
 // Check a MongoDB Atlas connection for DevOS without ever printing the
 // connection string or password.
 //
-//   node scripts/atlas-check.mjs [--key MONGODB_URI_ATLAS]
+//   node scripts/db/atlas-check.mjs [--key MONGODB_URI_ATLAS]
 //
 // Reads the URI from backend/.env (default key MONGODB_URI_ATLAS), then checks:
 // database name, TLS, authentication, the user's roles (least privilege),
@@ -12,10 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MongoClient } from 'mongodb';
-import { ensureDnsServers } from './lib/dns-fix.mjs';
+import { ensureDnsServers } from '../lib/dns-fix.mjs';
 ensureDnsServers((m) => console.log(m));
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const i = process.argv.indexOf('--key');
 const key = i > 0 ? process.argv[i + 1] : 'MONGODB_URI_ATLAS';
 const envText = fs.readFileSync(path.join(root, 'backend', '.env'), 'utf8');

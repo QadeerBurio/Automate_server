@@ -3,13 +3,13 @@
  * API smoke test against a running backend: logs in with the admin account in
  * .devos-data/admin-login.txt (never printed), then calls every read endpoint
  * and expects JSON and no server error. Read-only: creates nothing.
- *   node scripts/smoke-api.mjs [--api http://127.0.0.1:4000] [--web http://127.0.0.1:3000]
+ *   node scripts/tests/smoke-api.mjs [--api http://127.0.0.1:4000] [--web http://127.0.0.1:3000]
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const api = arg('--api', 'http://127.0.0.1:4000');
 const web = arg('--web', 'http://127.0.0.1:3000');

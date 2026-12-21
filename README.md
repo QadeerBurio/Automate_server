@@ -22,9 +22,10 @@ npm test                                 # backend tests (in-memory MongoDB) + R
 
 ## Deployment (Docker)
 
-`deploy/docker-compose.prod.yml` runs four services:
+`deploy/docker-compose.prod.yml` runs five services:
 - **redis:** internal network only.
 - **egress-proxy:** the domain allowlist for task containers.
+- **llm-broker:** the only holder of `ANTHROPIC_API_KEY`. Task containers call Claude through it with a task-scoped token that is revoked when the task ends. It enforces `LLM_TASK_BUDGET_USD` and `LLM_DAILY_BUDGET_USD`, and records token usage per task. Same image as the backend (`node dist/broker/main.js`).
 - **backend:** published on 127.0.0.1:4000.
 - **frontend:** published on 127.0.0.1:3000.
 
@@ -40,10 +41,12 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up 
 
 | Script | Purpose |
 |---|---|
-| `scripts/backup.mjs`, `backup.ps1` | Verified database backup; configuration backup encrypted with DPAPI; daily schedule |
-| `scripts/restore.mjs` | Restore. Refuses a non-empty target unless `--drop` is given |
-| `scripts/atlas-check.mjs`, `migrate-atlas.ps1`, `compare-db.mjs`, `check-data.mjs` | Atlas connectivity check, then a verified migration with rollback |
-| `scripts/smoke-api.mjs` | Read-only API smoke test |
+| `scripts/db/backup.mjs`, `backup.ps1` | Verified database backup; configuration backup encrypted with DPAPI; daily schedule |
+| `scripts/db/restore.mjs` | Restore. Refuses a non-empty target unless `--drop` is given |
+| `scripts/db/atlas-check.mjs`, `migrate-atlas.ps1`, `compare-db.mjs`, `check-data.mjs` | Atlas connectivity check, then a verified migration with rollback |
+| `scripts/tests/smoke-api.mjs` | Read-only API smoke test |
+| `scripts/github/github-app-check.mjs` | GitHub App key fingerprint, installation, one-repository token scope |
+| `scripts/tests/ai-pr-test.mjs` | Real AI task, then a real pull request on devos-integration-test, with merging forbidden; checks that main is unchanged |
 
 The Windows start, stop, status and verify scripts live in the integration workspace, which runs all components together.
 

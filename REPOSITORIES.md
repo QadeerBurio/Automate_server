@@ -26,10 +26,10 @@ Automate_Website-  --HTTP + Socket.IO-->  Automate_server  <--Socket.IO (machine
 
 1. Change the code in the integration workspace (the monorepo), on a branch.
 2. Run the full verification: `scripts\verify.ps1 -Runs 3 -Docker`. This covers all components together, including the end-to-end test of the API with a real agent.
-3. Export: `node scripts/export-repos.mjs`. This regenerates each repository folder while keeping its `.git`.
+3. Export: `node scripts/github/export-repos.mjs`. This regenerates each repository folder while keeping its `.git`.
 4. In each changed repository:
    1. run `npm ci && npm run build && npm test`;
-   2. run `node scripts/secret-scan.mjs <folder>`;
+   2. run `node scripts/tests/secret-scan.mjs <folder>`;
    3. commit on a feature branch and open a pull request.
 
    Nothing is ever force-pushed.
